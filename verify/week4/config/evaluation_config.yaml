@@ -1,0 +1,19 @@
+# config/evaluation_config.yaml
+run:
+  model: "my-model-v1"
+  prompt_version: "p1"
+  judge_model: "judge-model-name"
+  repeats: 1
+thresholds:            # Metric별 합격 임계값(시작값, 팀 합의로 조정)
+  correctness: 0.80
+  relevance: 0.80
+  faithfulness: 0.80
+  tool_correctness: 0.85
+  task_completion: 0.85
+regression:
+  max_drop: 0.05       # 기준 대비 평균 점수 하락 허용폭
+  max_new_failures: 0  # 이전에 PASS였다가 FAIL된 케이스 허용 개수
+datasets:
+  llm: datasets/llm_dataset.jsonl
+  rag: datasets/rag_dataset.jsonl
+  agent: datasets/agent_dataset.jsonl

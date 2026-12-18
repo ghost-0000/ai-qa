@@ -1,0 +1,43 @@
+// Jenkinsfile (Declarative Pipeline) — 이름·경로·자격 증명 ID는 환경에 맞게 변경
+pipeline {
+  agent any
+  options { timestamps(); timeout(time: 60, unit: 'MINUTES') }
+  parameters {
+    choice(name: 'EVAL_TYPE', choices: ['all', 'llm', 'rag', 'agent'], description: '평가 유형')
+    string(name: 'LIMIT', defaultValue: '', description: '케이스 수 제한(빈 값=전체)')
+  }
+  environment {
+    LLM_API_KEY = credentials('llm-api-key')     // Jenkins Credentials에 등록한 ID
+  }
+  stages {
+    stage('Setup') {
+      steps { sh 'python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt' }
+    }
+    stage('Validator Tests') {
+      steps { sh '. .venv/bin/activate && pytest tests/unit -q --junitxml=results/unit.xml' }
+    }
+    stage('Evaluate') {
+      steps {
+        script {
+          def types = params.EVAL_TYPE == 'all' ? 'llm rag agent' : params.EVAL_TYPE
+          def limit = params.LIMIT?.trim() ? "--limit ${params.LIMIT}" : ''
+          def rc = sh(returnStatus: true,
+                      script: ". .venv/bin/activate && python main.py --type ${types} ${limit}")
+          if (rc == 1) { unstable('품질 기준 미달') }
+          else if (rc != 0) { error("평가 실행 오류 (exit ${rc})") }
+        }
+      }
+    }
+    stage('Regression Compare') {
+      steps {
+        sh '. .venv/bin/activate && python compare.py --new $(cat results/last_run_id.txt)'
+      }
+    }
+  }
+  post {
+    always {
+      archiveArtifacts artifacts: 'results/**', allowEmptyArchive: true
+      junit testResults: 'results/*.xml', allowEmptyResults: true
+    }
+  }
+}
